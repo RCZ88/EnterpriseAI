@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaaS Admin Portal</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f8fafc; --surface: #ffffff; --text: #1e293b; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+
+        /* --- AUTH CARD (Login/Register) --- */
+        .auth-container { width: 100%; max-width: 400px; padding: 20px; }
+        .card { background: var(--surface); padding: 40px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 14px; }
+        input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 16px; margin-top: 10px; }
+        button:hover { opacity: 0.9; }
+        .switch-link { text-align: center; margin-top: 15px; font-size: 14px; color: #64748b; cursor: pointer; }
+
+        /* --- DASHBOARD (Hidden by default) --- */
+        .dashboard-container { display: none; width: 90%; max-width: 1000px; margin: 50px auto; }
+        .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .logout-btn { background: #ef4444; width: auto; padding: 8px 16px; font-size: 14px; }
+
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+
+        .panel { background: var(--surface); padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
+        .panel h2 { margin-top: 0; color: var(--primary); font-size: 18px; border-bottom: 2px solid #f1f5f9; padding-bottom: 15px; }
+
+        .file-item { padding: 10px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; font-size: 14px; }
+        .file-date { color: #94a3b8; font-size: 12px; }
+
+        .chat-link-box { background: #f1f5f9; padding: 15px; border-radius: 6px; font-family: monospace; word-break: break-all; margin-top: 10px; border: 1px solid #cbd5e1; }
+    </style>
+</head>
+<body>
+
+    <div class="auth-container" id="authSection">
+        <div class="card">
+            <h2 id="formTitle" style="text-align: center; margin-top: 0;">Company Login</h2>
+
+            <div class="form-group">
+                <label>Company Name</label>
+                <input type="text" id="companyName" placeholder="e.g. Acme Corp">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="companyPass" placeholder="••••••••">
+            </div>
+
+            <button onclick="handleAuth()" id="authBtn">Login</button>
+            <div class="switch-link" onclick="toggleAuthMode()" id="switchText">Need an account? Register</div>
+            <p id="errorMsg" style="color: red; text-align: center; font-size: 13px; display: none;"></p>
+        </div>
+    </div>
+
+    <div class="dashboard-container" id="dashboardSection">
+        <div class="dash-header">
+            <h1 id="welcomeText">Dashboard</h1>
+            <button class="logout-btn" onclick="logout()">Logout</button>
+        </div>
+
+        <div class="panel" style="margin-bottom: 30px;">
+            <h2>🧠 AI Configuration</h2>
+            <p style="font-size: 14px; color: #64748b;">Select which brain your customer support agent uses.</p>
+
+            <div style="display: flex; gap: 10px; align-items: center;">
+                <select id="adminModelSelect" onchange="saveModelSetting()" style="padding: 10px; border-radius: 6px; flex: 1;">
+                    <option value="amazon/nova-2-lite-v1:free">Amazon: Nova 2 Lite</option>
+                    <option value="nvidia/nemotron-nano-12b-v2-vl:free">NVIDIA: Nemotron Nano 12B 2 VL</option>
+                    <option value="meta-llama/llama-3.3-70b-instruct:free">Meta: Llama 3.3 70B Instruct</option>
+                </select>
+                <span id="modelSaveStatus" style="font-size: 12px; color: green; display: none;">Saved!</span>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="panel">
+                <h2>📁 Knowledge Base</h2>
+
+                <div style="background: #f8fafc; padding: 15px; border-radius: 8px; border: 1px dashed #cbd5e1;">
+                    <input type="file" id="fileUpload" accept=".pdf,.txt" style="margin-bottom: 10px;">
+                    <button onclick="uploadFile()" style="width: auto; font-size: 14px;">Upload Document</button>
+                    <p id="uploadStatus" style="font-size: 13px; margin-top: 10px; margin-bottom: 0;"></p>
+                </div>
+
+                <div style="margin-top: 20px; display: flex; justify-content: space-between; align-items: center;">
+                    <h3>Files</h3>
+                    <div>
+                        <button id="toggleSelectBtn" onclick="toggleSelectionMode()" style="background: #64748b; font-size: 12px; padding: 5px 10px; width: auto;">Select Files</button>
+                        <button id="deleteBtn" onclick="deleteSelectedFiles()" style="background: #ef4444; font-size: 12px; padding: 5px 10px; width: auto; display: none;">Delete Selected</button>
+                    </div>
+                </div>
+
+                <div id="fileList">
+                    </div>
+            </div>
+
+            <div class="panel">
+                <h2>🤖 Chat Integration</h2>
+                <label>Your Unique Chat Link:</label>
+                <div class="chat-link-box" id="chatLink">...</div>
+                <div style="margin-top: 20px;">
+                    <button onclick="openChat()" style="background: #10b981;">Test Chatbot ➢</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        let isRegistering = false;
+
+        // --- 1. AUTH LOGIC ---
+
+        // Check if already logged in
+        window.onload = function() {
+            const savedId = localStorage.getItem("company_id");
+            if (savedId) {
+                showDashboard(savedId, localStorage.getItem("company_name"));
+            }
+        }
+
+        function toggleAuthMode() {
+            isRegistering = !isRegistering;
+            document.getElementById("formTitle").textContent = isRegistering ? "Register Company" : "Company Login";
+            document.getElementById("authBtn").textContent = isRegistering ? "Create Account" : "Login";
+            document.getElementById("switchText").textContent = isRegistering ? "Have an account? Login" : "Need an account? Register";
+        }
+
+        async function handleAuth() {
+            const name = document.getElementById("companyName").value;
+            const pass = document.getElementById("companyPass").value;
+            const errorMsg = document.getElementById("errorMsg");
+            const endpoint = isRegistering ? "/register" : "/login";
+
+            try {
+                const response = await fetch(`${API_URL}${endpoint}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ name: name, password: pass })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) throw new Error(data.detail || "Error");
+
+                // SUCCESS: Save to Browser Storage
+                localStorage.setItem("company_id", data.company_id);
+                localStorage.setItem("company_name", name); // For display
+
+                // If registering, we usually just auto-login
+                showDashboard(data.company_id, name);
+
+            } catch (err) {
+                errorMsg.style.display = "block";
+                errorMsg.textContent = err.message;
+            }
+        }
+
+        function logout() {
+            localStorage.clear();
+            location.reload();
+        }
+
+        // --- 2. DASHBOARD LOGIC ---
+
+        function showDashboard(id, name) {
+            document.getElementById("authSection").style.display = "none";
+            document.getElementById("dashboardSection").style.display = "block";
+            document.getElementById("welcomeText").textContent = `Welcome, ${name}`;
+
+            // Generate the link for the chat page (We will build chat.html next)
+            // It adds ?company_id=XYZ to the URL so the chat knows who to talk to
+            const link = `${window.location.origin}/frontend/chat.html?company_id=${id}`;
+            document.getElementById("chatLink").textContent = link;
+
+            loadFiles(id);
+        }
+
+        function openChat() {
+            const id = localStorage.getItem("company_id");
+            window.open(`chat.html?company_id=${id}`, '_blank');
+        }
+
+        // --- 3. UPLOAD LOGIC ---
+
+        async function uploadFile() {
+            const fileInput = document.getElementById("fileUpload");
+            const file = fileInput.files[0];
+            const companyId = localStorage.getItem("company_id");
+            const status = document.getElementById("uploadStatus");
+
+            if (!file) return alert("Please select a file");
+
+            status.textContent = "Uploading & Training AI...";
+            status.style.color = "blue";
+
+            const formData = new FormData();
+            formData.append("file", file);
+            formData.append("company_id", companyId); // <--- CRITICAL
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: "POST",
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error("Upload Failed");
+
+                status.textContent = "✅ Success! File added to brain.";
+                status.style.color = "green";
+                loadFiles(companyId); // Refresh list
+
+            } catch (err) {
+                status.textContent = "❌ Error uploading.";
+                status.style.color = "red";
+            }
+        }
+
+
+        let selectionMode = false;
+        let selectedFiles = new Set();
+
+        // --- MODEL SETTING LOGIC ---
+        async function saveModelSetting() {
+            const model = document.getElementById("adminModelSelect").value;
+            const companyId = localStorage.getItem("company_id");
+            const status = document.getElementById("modelSaveStatus");
+
+            try {
+                await fetch(`${API_URL}/update_model`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ company_id: companyId, model: model })
+                });
+                status.style.display = "inline";
+                setTimeout(() => status.style.display = "none", 2000);
+            } catch (err) {
+                console.error(err);
+                alert("Failed to save model preference.");
+            }
+        }
+
+        // --- FILE SELECTION LOGIC ---
+        function toggleSelectionMode() {
+            selectionMode = !selectionMode;
+            const btn = document.getElementById("toggleSelectBtn");
+            const deleteBtn = document.getElementById("deleteBtn");
+
+            if (selectionMode) {
+                btn.textContent = "Cancel Selection";
+                btn.style.background = "#94a3b8";
+            } else {
+                btn.textContent = "Select Files";
+                btn.style.background = "#64748b";
+                deleteBtn.style.display = "none";
+                selectedFiles.clear();
+                renderSelectionVisuals();
+            }
+        }
+
+        function handleFileClick(filename, divElement) {
+            if (!selectionMode) return;
+
+            if (selectedFiles.has(filename)) {
+                selectedFiles.delete(filename);
+                divElement.style.background = "transparent";
+                divElement.style.borderColor = "#f1f5f9";
+            } else {
+                selectedFiles.add(filename);
+                divElement.style.background = "#eff6ff"; // Light blue
+                divElement.style.borderColor = "#2563eb";
+            }
+
+            // Show delete button if items are selected
+            const deleteBtn = document.getElementById("deleteBtn");
+            if (selectedFiles.size > 0) {
+                deleteBtn.style.display = "inline-block";
+                deleteBtn.textContent = `Delete (${selectedFiles.size})`;
+            } else {
+                deleteBtn.style.display = "none";
+            }
+        }
+
+        function renderSelectionVisuals() {
+            // Reset all visuals
+            const items = document.querySelectorAll(".file-item");
+            items.forEach(item => {
+                item.style.background = "transparent";
+                item.style.borderColor = "#f1f5f9";
+            });
+        }
+        // --- UPDATED LOAD FILES (To support clicking) ---
+        async function loadFiles(companyId) {
+            const list = document.getElementById("fileList");
+            const response = await fetch(`${API_URL}/files/${companyId}`);
+            const data = await response.json();
+
+            list.innerHTML = "";
+
+            data.files.forEach(file => {
+                const div = document.createElement("div");
+                div.className = "file-item";
+                div.style.cursor = "pointer"; // Show hand icon
+                div.style.border = "1px solid #f1f5f9";
+                div.style.borderRadius = "6px";
+                div.style.marginBottom = "5px";
+
+                div.innerHTML = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span>📄</span>
+                        <span style="font-weight:500;">${file.filename}</span>
+                    </div>
+                    <span class="file-date">${file.date.split(" ")[0]}</span>
+                `;
+
+                // Add Click Event
+                div.onclick = () => handleFileClick(file.filename, div);
+
+                list.appendChild(div);
+            });
+        }
+
+        async function deleteSelectedFiles() {
+            if (!confirm(`Are you sure you want to delete ${selectedFiles.size} files? This will remove them from the AI's memory.`)) return;
+
+            const companyId = localStorage.getItem("company_id");
+
+            for (let filename of selectedFiles) {
+                try {
+                    await fetch(`${API_URL}/delete_file`, {
+                        method: "DELETE",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ company_id: companyId, filename: filename })
+                    });
+                } catch (err) {
+                    console.error("Error deleting", filename, err);
+                }
+            }
+
+            // Reset UI
+            toggleSelectionMode(); // Turn off mode
+            loadFiles(companyId); // Refresh list
+        }
+
+
+    </script>
+
+</body>
+</html>

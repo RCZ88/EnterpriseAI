@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enterprise AI Support</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        /* CSS: Making it look "Enterprise" */
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; height: 100vh; margin: 0; }
+        .chat-container { width: 450px; height: 650px; background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; margin-top: 30px; }
+        .header { background: #0078d4; color: white; padding: 15px; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+        .chat-box { flex: 1; padding: 15px; overflow-y: auto; background: #faf9f8; display: flex; flex-direction: column; gap: 10px; }
+
+        /* Message Bubbles */
+        .message { padding: 10px 15px; border-radius: 15px; max-width: 80%; line-height: 1.4; font-size: 14px; word-wrap: break-word; }
+        .message ul, .message ol { margin: 5px 0; padding-left: 20px; }
+        .message p { margin: 5px 0; }
+        .user-message { background: #0078d4; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+        .bot-message { background: #e1dfdd; color: black; align-self: flex-start; border-bottom-left-radius: 2px; }
+        .system-message { background: #fff4ce; color: #5c4700; align-self: center; font-size: 12px; border: 1px solid #efe2b3; }
+
+        /* --- UPDATED LAYOUT STYLES --- */
+        .input-area {
+            padding: 15px;
+            border-top: 1px solid #ddd;
+            background: white;
+            /* CHANGE: Stack elements vertically */
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        /* Make the input box full width */
+        input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px; /* Slightly squarer looks more pro */
+            outline: none;
+            box-sizing: border-box; /* Ensures padding doesn't break width */
+            font-family: inherit;
+        }
+
+        /* New container for the buttons below the text */
+        .toolbar {
+            display: flex;
+            justify-content: space-between; /* Pushes Send to right, others to left */
+            align-items: center;
+        }
+
+        .left-tools {
+            display: flex;
+            gap: 8px; /* Space between Paperclip and Dropdown */
+            align-items: center;
+        }
+
+        /* Style the dropdown to look cleaner */
+        select {
+            padding: 8px 12px;
+            border-radius: 15px;
+            border: 1px solid #ddd;
+            background: #f8f9fa;
+            cursor: pointer;
+            font-size: 13px;
+            outline: none;
+        }
+
+        /* Buttons */
+        .btn { padding: 10px 15px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        .btn-send { background: #0078d4; color: white; }
+        .btn-send:hover { background: #106ebe; }
+
+        .btn-upload { background: #f3f2f1; color: #333; display: flex; align-items: center; justify-content: center; }
+        .btn-upload:hover { background: #e1dfdd; }
+        /* --- NEW: Typing Indicator Styles --- */
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 15px 20px; /* Match message padding */
+            height: 20px;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            background-color: #605e5c; /* Enterprise Grey */
+            border-radius: 50%;
+            opacity: 0.4;
+            animation: typingAnimation 1.4s infinite ease-in-out both;
+        }
+
+        .dot:nth-child(1) { animation-delay: 0s; }
+        .dot:nth-child(2) { animation-delay: 0.2s; }
+        .dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingAnimation {
+            0%, 80%, 100% { transform: scale(0.8); opacity: 0.4; }
+            40% { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* --- Status Indicator Styles --- */
+        .status-badge {
+            font-size: 12px;
+            font-weight: normal;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            border-radius: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .status-online {
+            color: #2ecc71; /* Bright Green */
+            background: rgba(46, 204, 113, 0.1);
+            border: 1px solid rgba(46, 204, 113, 0.2);
+        }
+
+        .status-offline {
+            color: #e74c3c; /* Red */
+            background: rgba(231, 76, 60, 0.1);
+            border: 1px solid rgba(231, 76, 60, 0.2);
+        }
+
+        /* A little glowing dot */
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: currentColor; /* Uses the text color */
+        }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="header">
+            <div>Enterprise AI Support</div>
+            <div id="statusBadge" class="status-badge status-offline">
+                <div class="status-dot"></div>
+                <span id="statusText">Connecting...</span>
+            </div>
+        </div>
+
+        <div class="chat-box" id="chatBox">
+            <div class="message bot-message">Hello! I can read your PDFs. Upload a document to teach me something new!</div>
+        </div>
+
+        <div class="input-area">
+            <input type="text" id="userInput" placeholder="Type your question..." onkeypress="handleEnter(event)">
+
+            <div class="toolbar">
+
+                <div class="left-tools">
+                    <input type="file" id="fileInput" style="display: none;" accept=".pdf,.txt" onchange="uploadFile()">
+
+                    <button class="btn btn-upload" onclick="document.getElementById('fileInput').click()" title="Upload Document">
+                        📎
+                    </button>
+
+                    <select id="modelSelect">
+                        <option value="amazon/nova-2-lite-v1:free">Amazon: Nova 2 Lite</option>
+                        <option value="nvidia/nemotron-nano-12b-v2-vl:free">NVIDIA: Nemotron Nano 12B 2 VL</option>
+                        <option value="meta-llama/llama-3.3-70b-instruct:free">Meta: Llama 3.3 70B Instruct</option>
+                    </select>
+                </div>
+
+                <button class="btn btn-send" onclick="sendMessage()">Send ➢</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        // Change this to 'http://localhost:8000' if you switched to solution 2 previously
+        const API_URL = "http://127.0.0.1:8000";
+        const SESSION_ID = Date.now().toString() + "-" + Math.random().toString(36).substr(2, 9);
+
+
+        // --- HEARTBEAT SYSTEM ---
+        async function checkServerStatus() {
+            const statusBadge = document.getElementById("statusBadge");
+            const statusText = document.getElementById("statusText");
+
+            try {
+                // Try to hit the root endpoint ("/")
+                // We use a short timeout (2s) so it doesn't hang if offline
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 2000);
+
+                const response = await fetch(`${API_URL}/`, {
+                    method: "GET",
+                    signal: controller.signal
+                });
+
+                clearTimeout(timeoutId);
+
+                if (response.ok) {
+                    // SERVER IS ALIVE
+                    statusBadge.className = "status-badge status-online";
+                    statusText.textContent = "System Online";
+                } else {
+                    throw new Error("Server Error");
+                }
+            } catch (error) {
+                // SERVER IS DEAD OR UNREACHABLE
+                statusBadge.className = "status-badge status-offline";
+                statusText.textContent = "System Offline";
+            }
+        }
+
+        // Run immediately on load
+        checkServerStatus();
+
+        // Run every 5 seconds forever
+        setInterval(checkServerStatus, 5000);
+
+        async function sendMessage() {
+            const inputField = document.getElementById("userInput");
+            const modelSelect = document.getElementById("modelSelect");
+            const question = inputField.value.trim();
+            const selectedModel = modelSelect.value;
+
+            if (!question) return;
+
+            // 1. Show User Message
+            addMessage(question, "user-message");
+            inputField.value = "";
+
+            // 2. SHOW TYPING INDICATOR (The new part)
+            showTypingIndicator();
+
+            try {
+                console.log("Sending question: ", question);
+                const response = await fetch(`${API_URL}/chat`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        question: question,
+                        session_id: SESSION_ID,
+                        model: selectedModel
+                        })
+                });
+                console.log(response);
+                const data = await response.json();
+
+                removeTypingIndicator();
+
+                addMessage(data.answer, "bot-message");
+
+            } catch (error) {
+                addMessage("Error connecting to server.", "system-message");
+                console.error(error);
+            }
+        }
+
+        async function uploadFile() {
+            const fileInput = document.getElementById("fileInput");
+            const file = fileInput.files[0];
+
+            if (!file) return;
+
+            // 1. Show "Uploading..." status
+            addMessage(`Uploading ${file.name}...`, "system-message");
+
+            // 2. Prepare FormData (Required for files)
+            const formData = new FormData();
+            formData.append("file", file);
+
+            try {
+                // 3. Send to Backend
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: "POST",
+                    body: formData
+                    // Note: No "Content-Type" header here!
+                    // The browser adds it automatically for FormData.
+                });
+
+                if (!response.ok) throw new Error("Upload failed");
+
+                const data = await response.json();
+
+                // 4. Show Success
+                addMessage(`✅ learned ${data.chunks_created} new concepts from ${file.name}!`, "system-message");
+
+            } catch (error) {
+                addMessage(`❌ Error uploading file: ${error.message}`, "system-message");
+                console.error(error);
+            } finally {
+                fileInput.value = ""; // Reset input so you can upload same file again
+            }
+        }
+
+        function showTypingIndicator() {
+            const chatBox = document.getElementById("chatBox");
+
+            // Create the bubble container
+            const bubble = document.createElement("div");
+            bubble.className = "message bot-message typing-indicator";
+            bubble.id = "loading-bubble"; // Give it an ID so we can find it later
+
+            // Create the 3 dots
+            const dot1 = document.createElement("div"); dot1.className = "dot";
+            const dot2 = document.createElement("div"); dot2.className = "dot";
+            const dot3 = document.createElement("div"); dot3.className = "dot";
+
+            bubble.appendChild(dot1);
+            bubble.appendChild(dot2);
+            bubble.appendChild(dot3);
+
+            chatBox.appendChild(bubble);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const bubble = document.getElementById("loading-bubble");
+            if (bubble) {
+                bubble.remove();
+            }
+        }
+
+        function addMessage(text, className) {
+            const chatBox = document.getElementById("chatBox");
+            const div = document.createElement("div");
+            div.className = `message ${className}`;
+
+            // --- THE FIX: Render Markdown ---
+            // If it's the bot, render the Markdown (Bold, Lists, etc.)
+            // If it's the user, keep it as plain text (security reasons)
+            if (className.includes("bot-message")) {
+                div.innerHTML = marked.parse(text);
+            } else {
+                div.textContent = text;
+            }
+
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function handleEnter(e) {
+            if (e.key === "Enter") sendMessage();
+        }
+    </script>
+
+</body>
+</html>
